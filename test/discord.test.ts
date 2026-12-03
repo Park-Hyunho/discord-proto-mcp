@@ -158,3 +158,21 @@ test("read_post returns attachment name, type, size and link", async () => {
   ]);
   assert.deepEqual(messages[1].attachments, []);
 });
+
+test("a new post goes to the forum only, notifies nobody and refuses a repeated title", async () => {
+  const over = {
+    [`GET /guilds/${G}/threads/active`]: () => [200, { threads: [{ id: P, type: 11, name: "게임", guild_id: G, parent_id: F }] }] as [number, unknown],
+    [`GET /channels/${F}/threads/archived/public`]: () => [200, { threads: [], has_more: false }] as [number, unknown],
+    [`POST /channels/${F}/threads`]: (c: Call) => [200, { id: OTHER, type: 11, name: c.body.name }] as [number, unknown],
+  };
+  const { forum, writes } = setup(over);
+  assert.deepEqual(await forum.createPost(" 새 게임 ", "@everyone", "기획"), { post_id: OTHER, title: "새 게임", tags: ["기획"] });
+  assert.deepEqual(writes()[0].body, { name: "새 게임", applied_tags: ["1"], message: { content: "@everyone", allowed_mentions: { parse: [] } } });
+  await assert.rejects(forum.createPost("게임", "x", "기획"), new RegExp(`already exists: ${P}`));
+  await assert.rejects(forum.createPost("a", "x", "공포"), /Status must be/);
+  await assert.rejects(forum.createPost("a", "가".repeat(2001), "기획"), /2000/);
+  assert.equal(writes().length, 1);
+  const lost = setup({ ...over, [`POST /channels/${F}/threads`]: () => new Error("reset") });
+  await assert.rejects(lost.forum.createPost("a", "x", "기획"), /may have gone through/);
+  assert.equal(lost.writes().length, 1);
+});

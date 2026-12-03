@@ -30,7 +30,7 @@ export class DiscordError extends Error {
 
 const HINT: Record<number, string> = {
   401: "The bot token is not valid.",
-  403: "The bot lacks a permission here (View Channel, Read Message History, Send Messages in Threads, or Manage Threads).",
+  403: "The bot lacks a permission here (View Channel, Read Message History, Send Messages / Create Posts, Send Messages in Threads, or Manage Threads).",
   404: "Not found, or not visible to the bot.",
 };
 
@@ -59,7 +59,7 @@ export class Forum {
       } catch {
         // A write may have reached Discord even though the reply was lost, so only reads are retried.
         if (method === "GET" && attempt < 2) { await this.sleep(500 * (attempt + 1)); continue; }
-        throw new DiscordError(`Network error on ${method}.${method === "GET" ? "" : " It may have gone through: read the post before trying again."}`, 0);
+        throw new DiscordError(`Network error on ${method}.${method === "GET" ? "" : " It may have gone through: read the forum or post before trying again."}`, 0);
       }
       if (res.ok) return (res.status === 204 ? undefined : await res.json()) as T;
       const data = (await res.json().catch(() => ({}))) as { message?: string; retry_after?: number };
@@ -144,6 +144,23 @@ export class Forum {
       attachments: m.attachments.map((a) => ({ filename: a.filename, type: a.content_type, size: a.size, url: a.url })),
     }));
     return { post_id: id, title: t.name, messages, has_more: more, next_after_message_id: more ? messages.at(-1)?.message_id : undefined };
+  }
+
+  async createPost(title: string, text: string, status: string) {
+    const name = title.trim();
+    if (!name || name.length > 100) throw new Error("title must be 1 to 100 characters.");
+    if (!text.trim() || text.length > MAX) throw new Error(`message must be 1 to ${MAX} characters.`);
+    if (!this.cfg.statusTags.includes(status)) throw new Error(`Status must be one of: ${this.cfg.statusTags.join(", ")}`);
+    const forum = await this.forum();
+    const tag = this.tag(forum, status);
+    const norm = (s: string) => s.trim().toLowerCase();
+    const { posts } = await this.listPosts({ includeArchived: true, limit: Infinity });
+    const same = posts.find((p) => norm(p.title) === norm(name));
+    if (same) throw new Error(`A post with that title already exists: ${same.post_id}`);
+    const t = await this.call<Channel>("POST", `/channels/${forum.id}/threads`, {
+      name, applied_tags: [tag.id], message: { content: text, allowed_mentions: { parse: [] } },
+    });
+    return { post_id: t.id, title: t.name, tags: [tag.name] };
   }
 
   async reply(id: string, text: string, o: { replyTo?: string; mention?: string[]; mentionNames?: string[] }) {

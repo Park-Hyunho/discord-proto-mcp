@@ -38,6 +38,16 @@ export function createServer(forum: Forum, cfg: Pick<Config, "statusTags" | "mem
     annotations: { readOnlyHint: true },
   }, (a) => run(() => forum.readPost(a.post_id, { afterId: a.after_message_id, limit: a.limit }), true));
 
+  server.registerTool("create_post", {
+    description: "Create a new post (one game per post). Refused if a post with the same title exists. Nobody is notified by mentions. If the result is unknown, check list_posts instead of retrying.",
+    inputSchema: {
+      title: z.string().describe("1 to 100 characters"),
+      message: z.string().describe("Opening message, up to 2000 characters"),
+      status: z.string().describe(`Progress tag. One of: ${cfg.statusTags.join(", ")}`),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+  }, (a) => run(() => forum.createPost(a.title, a.message, a.status)));
+
   server.registerTool("reply_post", {
     description: "Comment on a post. Long text is split. Nobody is notified unless listed in mention_names, or in mention_user_ids and mentioned as <@id> in the text.",
     inputSchema: {
