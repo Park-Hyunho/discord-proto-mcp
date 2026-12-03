@@ -19,7 +19,7 @@ Discord 포럼 채널 **하나만** 다루는 MCP 서버입니다. 포럼의 게
 ## 안전 장치
 
 - 설정한 포럼 밖의 채널과 글은 거부합니다.
-- 알림은 `mention_user_ids`에 적은 사람에게만 갑니다. `@everyone`과 역할 멘션은 울리지 않습니다.
+- 알림은 `mention_names`나 `mention_user_ids`에 적은 사람에게만 갑니다. `@everyone`과 역할 멘션은 울리지 않습니다.
 - 전송 결과를 알 수 없을 때 다시 보내지 않습니다.
 - Gateway에 접속하지 않고 REST만 사용합니다.
 - 글 내용은 지시가 아닌 자료로 다루라는 안내를 함께 반환합니다.
@@ -50,6 +50,9 @@ claude mcp add --scope user discord-proto -- node /path/to/discord-proto-mcp/dis
 | `DISCORD_BOT_TOKEN` | 봇 토큰 (필수) |
 | `DISCORD_FORUM_ID` | 포럼 채널 ID (필수) |
 | `DISCORD_STATUS_TAGS` | 상태 태그, 쉼표로 구분 |
+| `DISCORD_MEMBERS` | 이름으로 멘션할 사람, `이름:사용자ID`를 쉼표로 구분 |
+
+`DISCORD_MEMBERS`에 등록한 사람은 `mention_names`에 이름을 적어 멘션합니다. 본문의 `@이름`이 멘션으로 바뀌고, 본문에 없으면 맨 앞에 붙습니다. 사용자 ID는 Discord 개발자 모드를 켜고 사람을 우클릭해 복사합니다. 설정을 바꾸면 서버를 다시 시작해야 합니다.
 
 ## 테스트
 

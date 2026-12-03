@@ -5,7 +5,7 @@ import { Forum } from "../src/discord.js";
 // Made-up IDs only.
 const F = "100000000000000001", G = "100000000000000002", P = "100000000000000010", OTHER = "100000000000000011";
 const ME = "100000000000000003", U = "100000000000000004";
-const cfg = { token: "dummy-token", forumId: F, statusTags: ["기획", "제작 중"] };
+const cfg = { token: "dummy-token", forumId: F, statusTags: ["기획", "제작 중"], members: new Map([["가람", "100000000000000101"]]) };
 type Call = { method: string; path: string; body: any };
 
 function setup(over: Record<string, (c: Call, n: number) => [number, unknown] | Error> = {}) {
@@ -57,6 +57,15 @@ test("nobody is notified unless named", async () => {
   assert.deepEqual(writes()[0].body.allowed_mentions, { parse: [], users: [], replied_user: false });
   assert.deepEqual(writes()[1].body.allowed_mentions.users, [U]);
   assert.equal(writes()[1].body.message_reference.message_id, P);
+});
+
+test("members can be mentioned by name, together with IDs", async () => {
+  const { forum, writes } = setup();
+  await forum.reply(P, `@가람 <@${U}>`, { mention: [U], mentionNames: ["가람"] });
+  assert.equal(writes()[0].body.content, `<@100000000000000101> <@${U}>`);
+  assert.deepEqual(writes()[0].body.allowed_mentions, { parse: [], users: [U, "100000000000000101"], replied_user: false });
+  await assert.rejects(forum.reply(P, "x", { mentionNames: ["없음"] }), /No member named/);
+  assert.equal(writes().length, 1);
 });
 
 test("long replies are split and a partial failure says what was sent", async () => {
@@ -129,4 +138,23 @@ test("list_posts keeps to the forum, filters by tag and time, and pages archives
   assert.ok(calls.some((c) => c.path.includes("&before=2026-01-01")));
   assert.equal((await forum.listPosts({ updatedAfter: "2020-01-01T00:00:00Z" })).total, 1);
   await assert.rejects(forum.listPosts({ updatedAfter: "어제" }), /ISO/);
+});
+
+test("read_post returns attachment name, type, size and link", async () => {
+  const URL_A = "https://cdn.discordapp.com/attachments/100000000000000010/100000000000000020/a.png?ex=1&hm=2";
+  const { forum } = setup({
+    [`GET /channels/${P}/messages`]: () => [200, [
+      { ...msg(P), attachments: [
+        { id: "100000000000000020", filename: "a.png", content_type: "image/png", size: 1234, url: URL_A, proxy_url: "https://media.discordapp.net/x" },
+        { id: "100000000000000021", filename: "memo", size: 5, url: "https://cdn.discordapp.com/memo" },
+      ] },
+      msg((BigInt(P) + 1n).toString()),
+    ]],
+  });
+  const { messages } = await forum.readPost(P, {});
+  assert.deepEqual(messages[0].attachments, [
+    { filename: "a.png", type: "image/png", size: 1234, url: URL_A },
+    { filename: "memo", type: undefined, size: 5, url: "https://cdn.discordapp.com/memo" },
+  ]);
+  assert.deepEqual(messages[1].attachments, []);
 });

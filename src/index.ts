@@ -3,6 +3,7 @@ import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { Forum, isId } from "./discord.js";
+import { parseMembers, type Members } from "./members.js";
 import { createServer } from "./server.js";
 
 // Optional .env next to package.json. Variables that are already set win.
@@ -17,4 +18,11 @@ if (!token || !isId(forumId)) {
   console.error("Set DISCORD_BOT_TOKEN and DISCORD_FORUM_ID (a forum channel ID).");
   process.exit(1);
 }
-await createServer(new Forum({ token, forumId, statusTags }), { statusTags }).connect(new StdioServerTransport());
+let members: Members;
+try {
+  members = parseMembers(process.env.DISCORD_MEMBERS ?? "");
+} catch (e) {
+  console.error((e as Error).message);
+  process.exit(1);
+}
+await createServer(new Forum({ token, forumId, statusTags, members }), { statusTags, members }).connect(new StdioServerTransport());

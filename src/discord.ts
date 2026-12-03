@@ -1,11 +1,12 @@
 import { randomBytes } from "node:crypto";
+import { applyMembers, type Members } from "./members.js";
 import { MAX, split } from "./split.js";
 
 const API = "https://discord.com/api/v10";
 const FORUM = 15;
 const PUBLIC_THREAD = 11;
 
-export interface Config { token: string; forumId: string; statusTags: string[] }
+export interface Config { token: string; forumId: string; statusTags: string[]; members?: Members }
 interface Tag { id: string; name: string }
 interface Channel {
   id: string; type: number; name: string; guild_id: string; parent_id?: string; owner_id?: string;
@@ -145,14 +146,16 @@ export class Forum {
     return { post_id: id, title: t.name, messages, has_more: more, next_after_message_id: more ? messages.at(-1)?.message_id : undefined };
   }
 
-  async reply(id: string, text: string, o: { replyTo?: string; mention?: string[] }) {
+  async reply(id: string, text: string, o: { replyTo?: string; mention?: string[]; mentionNames?: string[] }) {
     if (!text.trim()) throw new Error("message is empty.");
     const t = await this.post(id);
     if (t.thread_metadata?.locked) throw new Error("This post is locked.");
     if (o.replyTo && !isId(o.replyTo)) throw new Error("reply_to must be a Discord ID.");
-    const users = o.mention ?? [];
+    const named = applyMembers(text, o.mentionNames ?? [], this.cfg.members ?? new Map());
+    const users = [...new Set([...(o.mention ?? []), ...named.ids])];
+    if (users.length > 20) throw new Error("At most 20 people can be mentioned.");
     if (!users.every(isId)) throw new Error("mention_user_ids must be Discord IDs.");
-    const parts = split(text);
+    const parts = split(named.text);
     if (parts.length > 10) throw new Error("Message is too long (over 10 parts).");
     const sent: string[] = [];
     for (const [i, content] of parts.entries()) {
