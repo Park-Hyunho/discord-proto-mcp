@@ -1,0 +1,30 @@
+{
+  "name": "discord-proto-mcp",
+  "version": "0.1.0",
+  "description": "MCP server scoped to a single Discord forum channel, for turning game design posts into prototypes",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "discord-proto-mcp": "dist/src/index.js"
+  },
+  "files": [
+    "dist/src",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "tsc && node --test dist/test/*.test.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "^5.9.3"
+  }
+}
