@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { Forum, isId } from "./discord.js";
 import { parseMembers, type Members } from "./members.js";
+import { Inbox } from "./inbox.js";
 import { createServer } from "./server.js";
 
 // Optional .env next to package.json. Variables that are already set win.
@@ -25,4 +26,7 @@ try {
   console.error((e as Error).message);
   process.exit(1);
 }
-await createServer(new Forum({ token, forumId, statusTags, members }), { statusTags, members }).connect(new StdioServerTransport());
+const forum = new Forum({ token, forumId, statusTags, members });
+// Not in the repository: one record per forum, so switching forums does not mix them.
+const record = process.env.DISCORD_STATE_FILE?.trim() || fileURLToPath(new URL(`../../.state/handled-${forumId}.json`, import.meta.url));
+await createServer(forum, { statusTags, members }, new Inbox(forum, record)).connect(new StdioServerTransport());

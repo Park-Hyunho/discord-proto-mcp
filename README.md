@@ -13,6 +13,8 @@ Discord 포럼 채널 **하나만** 다루는 MCP 서버입니다. 포럼의 게
 | `create_post` | 새 글 만들기 (같은 제목이 있으면 거부) |
 | `reply_post` | 댓글 달기 (2000자 초과 시 나눠 보냄) |
 | `edit_message` | 봇이 쓴 글 본문 · 댓글 수정 |
+| `check_updates` | 처리하지 않은 새 댓글, 처리 뒤 수정 · 삭제된 댓글 보기 |
+| `mark_handled` | 댓글을 처리함으로 기록 (이 PC에만 저장, 본문은 저장 안 함) |
 | `set_post_tag` | 진행 상태 태그 바꾸기 (다른 태그는 유지) |
 
 글 삭제, DM, 채널이나 역할 관리 기능은 없습니다.
@@ -51,6 +53,7 @@ claude mcp add --scope user discord-proto -- node /path/to/discord-proto-mcp/dis
 | `DISCORD_BOT_TOKEN` | 봇 토큰 (필수) |
 | `DISCORD_FORUM_ID` | 포럼 채널 ID (필수) |
 | `DISCORD_STATUS_TAGS` | 상태 태그, 쉼표로 구분 |
+| `DISCORD_STATE_FILE` | 처리 기록 파일 (기본값 `.state/handled-포럼ID.json`) |
 | `DISCORD_MEMBERS` | 이름으로 멘션할 사람, `이름:사용자ID`를 쉼표로 구분 |
 
 `DISCORD_MEMBERS`에 등록한 사람은 `mention_names`에 이름을 적어 멘션합니다. 본문의 `@이름`이 멘션으로 바뀌고, 본문에 없으면 맨 앞에 붙습니다. 사용자 ID는 Discord 개발자 모드를 켜고 사람을 우클릭해 복사합니다. 설정을 바꾸면 서버를 다시 시작해야 합니다.
