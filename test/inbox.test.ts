@@ -29,7 +29,26 @@ test("new comments are listed once handled ones disappear, bot comments never", 
   await inbox.mark(P, "1", revOf(data.msgs[0]), "done", "v0.1.1");
   assert.deepEqual(await kinds(), ["new3"]);
   assert.ok(!fs.readFileSync(file, "utf8").includes('"a"')); // text is not stored
-  await assert.rejects(inbox.mark(P, "2", revOf(data.msgs[1]), "done", ""), /own message/);
+  await assert.rejects(inbox.mark(P, "2", revOf(data.msgs[1]), "accepted", ""), /own message/);
+});
+
+test("the bot's own comments can be marked done; they stay out of updates, even when deleted", async () => {
+  const { inbox, data, kinds } = setup();
+  await inbox.mark(P, "2", revOf(data.msgs[1]), "done", "question answered");
+  assert.deepEqual(inbox.skipHandled(P, data.msgs).kept.map((x) => x.message_id), ["1", "3"]);
+  data.msgs.splice(1, 1);
+  assert.deepEqual(await kinds(), ["new1", "new3"]);
+});
+
+test("reading a post skips handled comments unless they changed; unmarked bot and accepted ones stay", async () => {
+  const { inbox, data } = setup();
+  await inbox.mark(P, "1", revOf(data.msgs[0]), "done", "");
+  await inbox.mark(P, "3", revOf(data.msgs[2]), "accepted", "");
+  let r = inbox.skipHandled(P, data.msgs);
+  assert.deepEqual(r.kept.map((x) => x.message_id), ["2", "3"]);
+  assert.equal(r.skipped, 1);
+  r = inbox.skipHandled(P, [m("1", "a edited"), ...data.msgs.slice(1)]);
+  assert.equal(r.skipped, 0);
 });
 
 test("accepted comments stay open until done", async () => {

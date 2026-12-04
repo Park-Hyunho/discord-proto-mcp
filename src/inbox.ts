@@ -5,7 +5,7 @@ import type { Forum } from "./discord.js";
 
 export const RESULTS = ["accepted", "done", "no_action"] as const;
 export type Result = (typeof RESULTS)[number];
-interface Entry { rev: string; result: Result; note: string; at: string }
+interface Entry { rev: string; result: Result; note: string; at: string; bot?: true }
 type State = Record<string, Record<string, Entry>>; // post ID -> message ID -> entry
 type Read = Awaited<ReturnType<Forum["readPost"]>>["messages"][number];
 
@@ -55,20 +55,31 @@ export class Inbox {
       }
       const present = new Set(all.map((m) => m.message_id));
       for (const [id, e] of Object.entries(known))
-        if (!present.has(id) && e.rev !== DELETED) changes.push({ kind: "deleted", ...at, message_id: id, rev: DELETED, previous: { result: e.result, note: e.note } });
+        if (!present.has(id) && e.rev !== DELETED && !e.bot) changes.push({ kind: "deleted", ...at, message_id: id, rev: DELETED, previous: { result: e.result, note: e.note } });
     }
     const missing_posts = Object.keys(state).filter((id) => !read.has(id));
     return { changes, open, missing_posts };
   }
 
+  /** Drops comments (members' or the bot's) already marked done or no_action in their current wording. Open (accepted) ones stay. */
+  skipHandled<T extends Pick<Read, "message_id" | "content" | "attachments">>(postId: string, messages: T[]) {
+    const known = this.load()[postId] ?? {};
+    const kept = messages.filter((m) => {
+      const e = known[m.message_id];
+      return !e || e.result === "accepted" || e.rev !== revOf(m);
+    });
+    return { kept, skipped: messages.length - kept.length };
+  }
+
   async mark(postId: string, messageId: string, rev: string, result: Result, note: string) {
     const m = (await this.readAll(postId)).find((x) => x.message_id === messageId);
-    if (m?.mine) throw new Error("That is the bot's own message.");
+    if (m?.mine && result === "accepted") throw new Error("The bot's own message can only be marked done or no_action.");
     const now = m ? revOf(m) : DELETED;
     if (now !== rev) throw new Error(`The comment changed since it was read (now ${now}). Run check_updates again.`);
     const state = this.load();
     if (!m && !state[postId]?.[messageId]) throw new Error("No such comment in that post.");
-    (state[postId] ??= {})[messageId] = { rev, result, note, at: new Date().toISOString() };
+    const bot = m ? m.mine : state[postId]![messageId]!.bot;
+    (state[postId] ??= {})[messageId] = { rev, result, note, at: new Date().toISOString(), ...(bot ? { bot: true as const } : {}) };
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
     fs.writeFileSync(this.file + ".tmp", JSON.stringify(state, null, 1));
     fs.renameSync(this.file + ".tmp", this.file);
