@@ -72,6 +72,12 @@ export function createServer(forum: Forum, cfg: Pick<Config, "statusTags" | "mem
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
   }, (a) => run(() => forum.setTag(a.post_id, a.status)));
 
+  server.registerTool("mark_applied", {
+    description: "Add the bot's ✅ reaction to a comment whose request is applied and released. Repeating it changes nothing.",
+    inputSchema: { post_id, message_id: z.string() },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+  }, (a) => run(() => forum.react(a.post_id, a.message_id)));
+
   server.registerTool("check_updates", {
     description: "Member posts and comments that are new, edited or deleted since they were marked handled, across all posts including archived ones. Also lists accepted ones still open. Nothing is marked by reading.",
     annotations: { readOnlyHint: true },

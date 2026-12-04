@@ -5,6 +5,7 @@ import { MAX, split } from "./split.js";
 const API = "https://discord.com/api/v10";
 const FORUM = 15;
 const PUBLIC_THREAD = 11;
+export const DONE_EMOJI = "✅";
 
 export interface Config { token: string; forumId: string; statusTags: string[]; members?: Members }
 interface Tag { id: string; name: string }
@@ -30,7 +31,7 @@ export class DiscordError extends Error {
 
 const HINT: Record<number, string> = {
   401: "The bot token is not valid.",
-  403: "The bot lacks a permission here (View Channel, Read Message History, Send Messages / Create Posts, Send Messages in Threads, or Manage Threads).",
+  403: "The bot lacks a permission here (View Channel, Read Message History, Send Messages / Create Posts, Send Messages in Threads, Add Reactions, or Manage Threads).",
   404: "Not found, or not visible to the bot.",
 };
 
@@ -201,6 +202,14 @@ export class Forum {
     if (m.author.id !== (await this.myId())) throw new Error("Only the bot's own messages can be edited.");
     await this.call("PATCH", `/channels/${id}/messages/${messageId}`, { content: text, allowed_mentions: { parse: [] } });
     return { edited_message_id: messageId };
+  }
+
+  /** Adds the bot's own reaction. Repeating it changes nothing. */
+  async react(id: string, messageId: string) {
+    if (!isId(messageId)) throw new Error("message_id must be a Discord ID.");
+    await this.post(id);
+    await this.call("PUT", `/channels/${id}/messages/${messageId}/reactions/${encodeURIComponent(DONE_EMOJI)}/@me`);
+    return { message_id: messageId, emoji: DONE_EMOJI };
   }
 
   async setTag(id: string, name: string) {

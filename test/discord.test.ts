@@ -176,3 +176,13 @@ test("a new post goes to the forum only, notifies nobody and refuses a repeated 
   await assert.rejects(lost.forum.createPost("a", "x", "기획"), /may have gone through/);
   assert.equal(lost.writes().length, 1);
 });
+
+test("the applied reaction is the fixed emoji on a message of this forum", async () => {
+  const M = "200000000000000009", path = `/channels/${P}/messages/${M}/reactions/%E2%9C%85/@me`;
+  const { forum, writes } = setup({ [`PUT ${path}`]: () => [200, {}] });
+  await forum.react(P, M);
+  assert.deepEqual(writes().map((c) => [c.method, c.path, c.body]), [["PUT", path, undefined]]);
+  await assert.rejects(forum.react(OTHER, M), /not in the configured forum/);
+  await assert.rejects(forum.react(P, "1/../x"), /must be a Discord ID/);
+  assert.equal(writes().length, 1);
+});
